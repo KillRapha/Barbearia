@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CANCELED
+}
+
+enum UserRole {
+  ADMIN
+  CLIENT
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  cpf          String   @unique
+  passwordHash String
+  role         UserRole @default(CLIENT) // ✅ novo
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  shifts       WorkShift[]
+  appointments Appointment[]
+}
+
+model Barber {
+  id        String   @id @default(cuid())
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  shifts       WorkShift[]
+  appointments Appointment[]
+}
+
+model WorkShift {
+  id        String   @id @default(cuid())
+  barberId  String
+  weekday   Int // 0=domingo ... 6=sábado
+  startMin  Int // minuto do dia (ex: 540 = 09:00)
+  endMin    Int // minuto do dia
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  barber Barber  @relation(fields: barberId, references: id, onDelete: Cascade)
+  User   User?   @relation(fields: [userId], references: [id])
+  userId String?
+
+  @@unique([barberId, weekday, startMin, endMin])
+  @@index([barberId, weekday])
+}
+
+model Service {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  durationMin Int
+  priceCents  Int
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  appointments Appointment[]
+}
+
+model Appointment {
+  id              String            @id @default(cuid())
+  userId          String
+  barberId        String
+  serviceId       String
+  date            DateTime          @db.Date
+  startMin        Int
+  durationMin     Int
+  totalPriceCents Int
+  status          AppointmentStatus @default(SCHEDULED)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  user    User    @relation(fields: userId, references: id, onDelete: Restrict)
+  barber  Barber  @relation(fields: barberId, references: id, onDelete: Restrict)
+  service Service @relation(fields: serviceId, references: id, onDelete: Restrict)
+
+  @@index([barberId, date])
+  @@index([userId, date])
+  @@index([serviceId])
+}
